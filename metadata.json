@@ -1,0 +1,6 @@
+{
+  "name": "Quotal",
+  "description": "Track monthly quotas for fuel, budgets, utilities, and resources with automatic month-end resets and itemized monthly usage reports.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

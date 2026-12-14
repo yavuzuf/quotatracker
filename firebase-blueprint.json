@@ -1,0 +1,363 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user workspace settings and onboarding state.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth user ID."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "User display name."
+        },
+        "hasSeededDemo": {
+          "type": "boolean",
+          "description": "Whether the user has initialized the example quota."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": ["uid", "displayName", "hasSeededDemo", "createdAt", "updatedAt"]
+    },
+    "Quota": {
+      "title": "Quota",
+      "description": "A recurring monthly quota tracked by the user (e.g., company car fuel in liters).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Human-readable quota name."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Fuel & Fleet", "Utilities", "Budget & Expense", "Cloud & API", "Supplies", "Custom"],
+          "maxLength": 32,
+          "description": "Quota category."
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16,
+          "description": "Measurement unit (e.g., lt, kWh, USD, GB)."
+        },
+        "monthlyLimit": {
+          "type": "number",
+          "description": "Monthly allowance limit in the chosen unit."
+        },
+        "usedInActivePeriod": {
+          "type": "number",
+          "description": "Cumulative amount consumed in the active billing cycle."
+        },
+        "activePeriod": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+          "description": "Current active calendar month (YYYY-MM)."
+        },
+        "cycleSeq": {
+          "type": "number",
+          "description": "Cycle sequence counter within activePeriod (starts at 1)."
+        },
+        "alertThresholdPct": {
+          "type": "number",
+          "description": "Percentage threshold at which usage warnings appear."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Optional quota description or identifier."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "archived"],
+          "maxLength": 16,
+          "description": "Lifecycle status of the quota."
+        },
+        "lastResetAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last period reset."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "category",
+        "unit",
+        "monthlyLimit",
+        "usedInActivePeriod",
+        "activePeriod",
+        "cycleSeq",
+        "alertThresholdPct",
+        "notes",
+        "status",
+        "lastResetAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UsageEntry": {
+      "title": "UsageEntry",
+      "description": "An individual consumption record subtracted from a monthly quota.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "quotaId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent Quota document ID."
+        },
+        "quotaName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Quota name snapshot at time of entry."
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16,
+          "description": "Unit snapshot at time of entry."
+        },
+        "amount": {
+          "type": "number",
+          "description": "Positive amount consumed."
+        },
+        "period": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+          "description": "Billing month (YYYY-MM)."
+        },
+        "cycleSeq": {
+          "type": "number",
+          "description": "Cycle sequence matching the quota cycle when logged."
+        },
+        "occurredAt": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+          "description": "Date of consumption (YYYY-MM-DD)."
+        },
+        "vendorOrSource": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Optional station, vendor, or consumption source."
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Optional note about the entry."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "quotaId",
+        "quotaName",
+        "unit",
+        "amount",
+        "period",
+        "cycleSeq",
+        "occurredAt",
+        "vendorOrSource",
+        "note",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MonthlyReport": {
+      "title": "MonthlyReport",
+      "description": "Immutable monthly usage report generated when a quota cycle resets at month-end or manual close.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "quotaId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent Quota document ID."
+        },
+        "quotaName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Quota name at report generation."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Fuel & Fleet", "Utilities", "Budget & Expense", "Cloud & API", "Supplies", "Custom"],
+          "maxLength": 32,
+          "description": "Quota category."
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16,
+          "description": "Quota unit."
+        },
+        "period": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+          "description": "Reported calendar month (YYYY-MM)."
+        },
+        "cycleSeq": {
+          "type": "number",
+          "description": "Cycle sequence number reported."
+        },
+        "resetType": {
+          "type": "string",
+          "enum": ["auto", "manual_close"],
+          "maxLength": 16,
+          "description": "Whether the report was triggered by automatic month-end rollover or manual cycle close."
+        },
+        "monthlyLimit": {
+          "type": "number",
+          "description": "Quota limit in effect during the period."
+        },
+        "totalUsed": {
+          "type": "number",
+          "description": "Total units consumed during the cycle."
+        },
+        "remaining": {
+          "type": "number",
+          "description": "Remaining allowance (negative if exceeded)."
+        },
+        "utilizationPct": {
+          "type": "number",
+          "description": "Percentage of monthlyLimit consumed."
+        },
+        "entryCount": {
+          "type": "number",
+          "description": "Total number of logged entries in the cycle."
+        },
+        "avgEntryAmount": {
+          "type": "number",
+          "description": "Mean entry amount."
+        },
+        "peakEntryAmount": {
+          "type": "number",
+          "description": "Largest single entry amount."
+        },
+        "topVendor": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Most frequent or highest-volume vendor/source."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["under_limit", "near_limit", "exceeded"],
+          "maxLength": 16,
+          "description": "Outcome classification for the period."
+        },
+        "generatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the report was generated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "quotaId",
+        "quotaName",
+        "category",
+        "unit",
+        "period",
+        "cycleSeq",
+        "resetType",
+        "monthlyLimit",
+        "totalUsed",
+        "remaining",
+        "utilizationPct",
+        "entryCount",
+        "avgEntryAmount",
+        "peakEntryAmount",
+        "topVendor",
+        "status",
+        "generatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user workspace profile and demo seeding flag."
+    },
+    "/quotas/{quotaId}": {
+      "schema": { "$ref": "#/entities/Quota" },
+      "description": "User-owned monthly quota definitions and active cycle counters."
+    },
+    "/usageEntries/{entryId}": {
+      "schema": { "$ref": "#/entities/UsageEntry" },
+      "description": "Individual consumption log entries linked to a parent quota."
+    },
+    "/monthlyReports/{reportId}": {
+      "schema": { "$ref": "#/entities/MonthlyReport" },
+      "description": "Generated monthly usage reports archived upon period reset."
+    }
+  }
+}

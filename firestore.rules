@@ -1,0 +1,251 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Security Primitives ---
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidPeriod(period) {
+      return period is string && period.size() == 7 && period.matches('^[0-9]{4}-(0[1-9]|1[0-2])$');
+    }
+
+    function isValidDateStr(dateStr) {
+      return dateStr is string && dateStr.size() == 10 && dateStr.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$');
+    }
+
+    function isValidCategory(category) {
+      return category is string && category.size() <= 32 && category in [
+        'Fuel & Fleet',
+        'Utilities',
+        'Budget & Expense',
+        'Cloud & API',
+        'Supplies',
+        'Custom'
+      ];
+    }
+
+    // --- Entity Validation Blueprints ---
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'hasSeededDemo', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'hasSeededDemo', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.hasSeededDemo is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidQuota(data) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'category', 'unit', 'monthlyLimit',
+          'usedInActivePeriod', 'activePeriod', 'cycleSeq', 'alertThresholdPct',
+          'notes', 'status', 'lastResetAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'category', 'unit', 'monthlyLimit',
+          'usedInActivePeriod', 'activePeriod', 'cycleSeq', 'alertThresholdPct',
+          'notes', 'status', 'lastResetAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && isValidCategory(data.category)
+        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 16
+        && data.monthlyLimit is number && data.monthlyLimit > 0 && data.monthlyLimit <= 1000000000
+        && data.usedInActivePeriod is number && data.usedInActivePeriod >= 0 && data.usedInActivePeriod <= 1000000000
+        && isValidPeriod(data.activePeriod)
+        && data.cycleSeq is number && data.cycleSeq >= 1 && data.cycleSeq <= 10000
+        && data.alertThresholdPct is number && data.alertThresholdPct >= 10 && data.alertThresholdPct <= 100
+        && data.notes is string && data.notes.size() <= 240
+        && data.status is string && data.status.size() <= 16 && data.status in ['active', 'archived']
+        && data.lastResetAt is timestamp
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUsageEntry(data) {
+      return data.keys().hasAll([
+          'ownerId', 'quotaId', 'quotaName', 'unit', 'amount',
+          'period', 'cycleSeq', 'occurredAt', 'vendorOrSource', 'note',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'quotaId', 'quotaName', 'unit', 'amount',
+          'period', 'cycleSeq', 'occurredAt', 'vendorOrSource', 'note',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.quotaId)
+        && data.quotaName is string && data.quotaName.size() >= 1 && data.quotaName.size() <= 80
+        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 16
+        && data.amount is number && data.amount > 0 && data.amount <= 100000000
+        && isValidPeriod(data.period)
+        && data.cycleSeq is number && data.cycleSeq >= 1 && data.cycleSeq <= 10000
+        && isValidDateStr(data.occurredAt)
+        && data.vendorOrSource is string && data.vendorOrSource.size() <= 80
+        && data.note is string && data.note.size() <= 240
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMonthlyReport(data) {
+      return data.keys().hasAll([
+          'ownerId', 'quotaId', 'quotaName', 'category', 'unit',
+          'period', 'cycleSeq', 'resetType', 'monthlyLimit', 'totalUsed',
+          'remaining', 'utilizationPct', 'entryCount', 'avgEntryAmount',
+          'peakEntryAmount', 'topVendor', 'status', 'generatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'quotaId', 'quotaName', 'category', 'unit',
+          'period', 'cycleSeq', 'resetType', 'monthlyLimit', 'totalUsed',
+          'remaining', 'utilizationPct', 'entryCount', 'avgEntryAmount',
+          'peakEntryAmount', 'topVendor', 'status', 'generatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.quotaId)
+        && data.quotaName is string && data.quotaName.size() >= 1 && data.quotaName.size() <= 80
+        && isValidCategory(data.category)
+        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 16
+        && isValidPeriod(data.period)
+        && data.cycleSeq is number && data.cycleSeq >= 1 && data.cycleSeq <= 10000
+        && data.resetType is string && data.resetType.size() <= 16 && data.resetType in ['auto', 'manual_close']
+        && data.monthlyLimit is number && data.monthlyLimit > 0 && data.monthlyLimit <= 1000000000
+        && data.totalUsed is number && data.totalUsed >= 0 && data.totalUsed <= 1000000000
+        && data.remaining is number && data.remaining >= -1000000000 && data.remaining <= 1000000000
+        && data.utilizationPct is number && data.utilizationPct >= 0 && data.utilizationPct <= 100000
+        && data.entryCount is number && data.entryCount >= 0 && data.entryCount <= 100000
+        && data.avgEntryAmount is number && data.avgEntryAmount >= 0 && data.avgEntryAmount <= 1000000000
+        && data.peakEntryAmount is number && data.peakEntryAmount >= 0 && data.peakEntryAmount <= 1000000000
+        && data.topVendor is string && data.topVendor.size() <= 80
+        && data.status is string && data.status.size() <= 16 && data.status in ['under_limit', 'near_limit', 'exceeded']
+        && data.generatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['hasSeededDemo', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'hasSeededDemo', 'updatedAt'])
+        );
+      allow delete: if false;
+    }
+
+    match /quotas/{quotaId} {
+      allow get: if isSignedIn() && isValidId(quotaId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(quotaId)
+        && isValidQuota(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().lastResetAt == request.time;
+      allow update: if isVerified()
+        && isValidId(quotaId)
+        && isOwner(existing().ownerId)
+        && isValidQuota(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['usedInActivePeriod', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'category', 'unit', 'monthlyLimit', 'alertThresholdPct', 'notes', 'status', 'updatedAt'
+          ]) ||
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'activePeriod', 'cycleSeq', 'usedInActivePeriod', 'lastResetAt', 'updatedAt'
+            ])
+            && incoming().lastResetAt == request.time
+          )
+        );
+      allow delete: if isVerified() && isValidId(quotaId) && isOwner(existing().ownerId);
+    }
+
+    match /usageEntries/{entryId} {
+      allow get: if isSignedIn() && isValidId(entryId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(entryId)
+        && isValidUsageEntry(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/quotas/$(incoming().quotaId))
+        && getAfter(/databases/$(database)/documents/quotas/$(incoming().quotaId)).data.ownerId == request.auth.uid;
+      allow update: if isVerified()
+        && isValidId(entryId)
+        && isOwner(existing().ownerId)
+        && isValidUsageEntry(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().quotaId == existing().quotaId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'amount', 'period', 'cycleSeq', 'occurredAt', 'vendorOrSource', 'note', 'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidId(entryId) && isOwner(existing().ownerId);
+    }
+
+    match /monthlyReports/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(reportId)
+        && isValidMonthlyReport(incoming())
+        && incoming().generatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/quotas/$(incoming().quotaId))
+        && getAfter(/databases/$(database)/documents/quotas/$(incoming().quotaId)).data.ownerId == request.auth.uid;
+      allow update: if false;
+      allow delete: if isVerified() && isValidId(reportId) && isOwner(existing().ownerId);
+    }
+  }
+}
